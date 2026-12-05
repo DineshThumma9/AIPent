@@ -1,14 +1,7 @@
-import { curlBatchProbes } from '../lib/command'
-import { formatClock, pad, shortHash } from '../lib/format'
+import { shortHash } from '../lib/format'
 import type { AssessmentDetail } from '../lib/schemas'
-import {
-  actionLabel,
-  approvalRole,
-  roleLabel,
-  type MissionView,
-} from '../lib/mission'
-import { SeverityMark, StatusMark } from './StatusMark'
-import { ReasoningPanel } from './ReasoningPanel'
+import { type MissionView } from '../lib/mission'
+import { StatusMark } from './StatusMark'
 
 type PlanSummaryStep = {
   role?: string
@@ -197,119 +190,6 @@ function RoleLane({
   )
 }
 
-function FindingsSide({ mission }: { mission: MissionView }) {
-  const confirmed = mission.confirmed.slice(0, 4)
-  const suspected = mission.findings
-    .filter((finding) => finding.status === 'suspected')
-    .slice(0, 3)
-
-  return (
-    <section className="side-panel" aria-labelledby="side-findings-title">
-      <div className="side-head">
-        <h2 id="side-findings-title">Findings</h2>
-        <span className="side-meta mono">
-          {mission.counts.confirmed} confirmed
-        </span>
-      </div>
-
-      {mission.counts.total === 0 ? (
-        <p className="side-empty">
-          No findings recorded. Recon services and scanner candidates land here
-          with their evidence.
-        </p>
-      ) : (
-        <>
-          {confirmed.length > 0 ? (
-            <ul className="side-findings">
-              {confirmed.map((finding) => (
-                <li key={finding.id} data-status={finding.status}>
-                  <SeverityMark severity={finding.severity} />
-                  <div>
-                    <p>{finding.title}</p>
-                    <span className="mono">
-                      {finding.endpoint ?? finding.asset}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="side-empty">
-              Nothing is confirmed yet. {mission.counts.suspected} candidate
-              {mission.counts.suspected === 1 ? '' : 's'} await probe evidence.
-            </p>
-          )}
-
-          {suspected.length > 0 && (
-            <details className="side-details">
-              <summary>
-                Suspected candidates{' '}
-                <span className="mono">{mission.counts.suspected}</span>
-              </summary>
-              <ul className="side-findings">
-                {suspected.map((finding) => (
-                  <li key={finding.id} data-status={finding.status}>
-                    <SeverityMark severity={finding.severity} />
-                    <div>
-                      <p>{finding.title}</p>
-                      <span className="mono">
-                        {finding.endpoint ?? finding.asset}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
-function GatesSide({ detail }: { detail: AssessmentDetail }) {
-  const recent = [...detail.approvals]
-    .sort((a, b) => b.id - a.id)
-    .slice(0, 4)
-
-  return (
-    <section className="side-panel" aria-labelledby="approvals-title">
-      <div className="side-head">
-        <h2 id="approvals-title">Approvals</h2>
-        <span className="side-meta mono">
-          {detail.approvals.some((approval) => approval.decision === 'pending')
-            ? 'open'
-            : 'clear'}
-        </span>
-      </div>
-
-      {recent.length === 0 ? (
-        <p className="side-empty">
-          No action has needed approval yet.
-        </p>
-      ) : (
-        <ol className="gate-history">
-          {recent.map((approval) => {
-            const role = approvalRole(approval)
-            return (
-              <li key={approval.id} data-decision={approval.decision}>
-                <div className="gate-history-line">
-                  <span>{actionLabel(approval.action)}</span>
-                  <span className="mono">{approval.decision}</span>
-                </div>
-                <p className="mono">
-                  {role ? roleLabel(role) : 'review'} ·{' '}
-                  {formatClock(approval.requested_at)}
-                </p>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </section>
-  )
-}
-
 function ReportSide({ detail }: { detail: AssessmentDetail }) {
   return (
     <section className="side-panel" aria-labelledby="report-title">
@@ -358,84 +238,6 @@ function ReportSide({ detail }: { detail: AssessmentDetail }) {
   )
 }
 
-function ActionRecord({ detail }: { detail: AssessmentDetail }) {
-  return (
-    <details className="side-details side-record">
-      <summary>
-        Action record <span className="mono">{detail.steps.length}</span>
-      </summary>
-
-      {detail.steps.length === 0 ? (
-        <p className="side-empty">No action has been recorded.</p>
-      ) : (
-        <ol className="action-log">
-          {detail.steps.map((step) => {
-            const batch = curlBatchProbes(step.argv)
-            return (
-              <li key={step.id} data-status={step.status}>
-                <div className="action-line">
-                  <span className="action-seq mono">{pad(step.seq)}</span>
-                  <span className="action-name">{actionLabel(step.action)}</span>
-                  <StatusMark status={step.status} />
-                </div>
-                <p className="action-meta mono">
-                  {step.target ?? 'no target'} · {formatClock(step.created_at)}
-                </p>
-                {batch && (
-                  <ol className="action-batch">
-                    {batch.map((probe, index) => (
-                      <li key={`${probe.method}-${probe.url}-${index}`}>
-                        <span className="mono action-batch-method">
-                          {probe.method}
-                        </span>
-                        <span className="mono" title={probe.url}>
-                          {probe.path}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                {step.argv.length > 0 && (
-                  <details className="action-command">
-                    <summary>{batch ? 'Exact command' : 'Command'}</summary>
-                    <pre>{step.argv.join(' ')}</pre>
-                  </details>
-                )}
-                {step.error && <p className="action-error">{step.error}</p>}
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </details>
-  )
-}
-
-function AuditRecord({ detail }: { detail: AssessmentDetail }) {
-  const rows = detail.audit.slice(0, 10)
-
-  return (
-    <details className="side-details side-record">
-      <summary>
-        Audit trail <span className="mono">{detail.audit.length}</span>
-      </summary>
-
-      {rows.length === 0 ? (
-        <p className="side-empty">No audit rows recorded.</p>
-      ) : (
-        <ol className="audit-log">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <span className="mono">{formatClock(row.ts)}</span>
-              <span>{row.event_type.replaceAll('.', ' ')}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </details>
-  )
-}
-
 export function MissionSide({
   detail,
   mission,
@@ -447,12 +249,7 @@ export function MissionSide({
     <aside className="mission-side" aria-label="Mission record">
       <ScopeSide detail={detail} />
       <RoleLane mission={mission} plan={approvedPlanSteps(detail)} />
-      <FindingsSide mission={mission} />
-      <ReasoningPanel board={mission.reasoning} />
-      <GatesSide detail={detail} />
       <ReportSide detail={detail} />
-      <ActionRecord detail={detail} />
-      <AuditRecord detail={detail} />
     </aside>
   )
 }

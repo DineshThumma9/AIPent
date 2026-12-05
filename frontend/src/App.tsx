@@ -69,6 +69,7 @@ export default function App() {
   const [chatBusy, setChatBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [settledApprovalId, setSettledApprovalId] = useState<number | null>(null)
+  const [creatingNew, setCreatingNew] = useState(false)
   const [chats, setChats] = useState<Record<number, LocalMessage[]>>(() =>
     selectedId !== null ? { [selectedId]: [] } : {},
   )
@@ -137,11 +138,11 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (items.length === 0) return
+    if (items.length === 0 || creatingNew) return
     if (selectedId === null || !items.some((item) => item.id === selectedId)) {
       select(items[0].id)
     }
-  }, [items, selectedId, select])
+  }, [items, selectedId, select, creatingNew])
 
   // Approval ids are global rows, so a settled id from the previous
   // assessment must not lock a coincidentally matching gate card here.
@@ -334,8 +335,8 @@ export default function App() {
     }
   }
 
-  async function handleChat(text: string) {
-    if (!detail) return
+  async function handleChat(text: string): Promise<boolean> {
+    if (!detail) return false
     const clientId = crypto.randomUUID()
     setChatBusy(true)
     setActionError(null)
@@ -366,6 +367,7 @@ export default function App() {
           })
           .catch(() => {})
       }, 1500)
+      return true
     } catch (cause) {
       setActionError(causeText(cause))
       setChats((prev) => ({
@@ -374,6 +376,7 @@ export default function App() {
           (m) => m.id !== optimistic.id,
         ),
       }))
+      return false
     } finally {
       setChatBusy(false)
     }
@@ -395,10 +398,21 @@ export default function App() {
         <AssessmentRail
           items={items}
           selectedId={selectedId}
+          creatingNew={creatingNew}
           collapsed={railCollapsed}
           onToggleCollapse={handleToggleRail}
-          onSelect={select}
-          onCreate={handleCreate}
+          onSelect={(id) => {
+            setCreatingNew(false)
+            select(id)
+          }}
+          onNewMission={() => {
+            setCreatingNew(true)
+            select(null)
+          }}
+          onCreate={async (input) => {
+            setCreatingNew(false)
+            await handleCreate(input)
+          }}
         />
 
         <main className="desk">
@@ -409,7 +423,12 @@ export default function App() {
           )}
 
           {selectedId === null ? (
-            <BriefWorkspace onCreate={handleCreate} />
+            <BriefWorkspace
+              onCreate={async (input) => {
+                setCreatingNew(false)
+                await handleCreate(input)
+              }}
+            />
           ) : !detail || !mission ? (
             <LoadingWorkspace />
           ) : (

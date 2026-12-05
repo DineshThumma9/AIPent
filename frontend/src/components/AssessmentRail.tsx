@@ -1,24 +1,53 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react'
 import { pad } from '../lib/format'
 import type { Assessment, AssessmentInput } from '../lib/schemas'
-import { MissionForm } from './MissionForm'
 import { StatusMark } from './StatusMark'
 
 export function AssessmentRail({
   items,
   selectedId,
+  creatingNew = false,
   collapsed = false,
   onToggleCollapse,
   onSelect,
-  onCreate,
+  onNewMission,
 }: {
   items: Assessment[]
   selectedId: number | null
+  creatingNew?: boolean
   collapsed?: boolean
   onToggleCollapse?: () => void
   onSelect: (id: number) => void
+  onNewMission: () => void
   onCreate: (input: AssessmentInput) => Promise<void>
 }) {
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (collapsed && onToggleCollapse) {
+          onToggleCollapse()
+        }
+        window.setTimeout(() => searchRef.current?.focus(), 0)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [collapsed, onToggleCollapse])
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return items
+    return items.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.status.toLowerCase().includes(q) ||
+        `#${pad(item.id)}`.includes(q),
+    )
+  }, [items, query])
   if (collapsed) {
     return (
       <aside className="rail rail-collapsed" aria-label="Missions">
@@ -59,8 +88,8 @@ export function AssessmentRail({
           <button
             type="button"
             className="rail-collapsed-new"
-            onClick={onToggleCollapse}
-            title="New mission (expand rail)"
+            onClick={onNewMission}
+            title="New mission"
             aria-label="New mission"
           >
             <Plus size={14} strokeWidth={1.5} />
@@ -77,30 +106,50 @@ export function AssessmentRail({
           <h2>Missions</h2>
           <span className="rail-count mono">{pad(items.length)}</span>
         </div>
-        {onToggleCollapse && (
+        <div className="rail-head-actions">
           <button
             type="button"
-            className="rail-toggle-btn"
-            onClick={onToggleCollapse}
-            title="Collapse mission rail"
-            aria-label="Collapse mission rail"
+            className="rail-new-btn"
+            onClick={onNewMission}
+            aria-pressed={creatingNew}
+            title="Open new mission brief"
           >
-            <PanelLeftClose size={15} strokeWidth={1.5} />
+            <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+            New
           </button>
-        )}
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="rail-toggle-btn"
+              onClick={onToggleCollapse}
+              title="Collapse mission rail"
+              aria-label="Collapse mission rail"
+            >
+              <PanelLeftClose size={15} strokeWidth={1.5} />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* New mission at the top */}
-      <details className="new-assessment" open={items.length === 0}>
-        <summary>New mission</summary>
-        <MissionForm compact onCreate={onCreate} />
-      </details>
+      {items.length > 0 && (
+        <input
+          ref={searchRef}
+          type="search"
+          className="rail-search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filter missions (Ctrl/⌘K)…"
+          aria-label="Filter missions"
+        />
+      )}
 
       {items.length === 0 ? (
         <p className="rail-empty">No missions yet.</p>
+      ) : filtered.length === 0 ? (
+        <p className="rail-empty">No matching missions.</p>
       ) : (
         <ol className="rail-list">
-          {items.map((item) => (
+          {filtered.map((item) => (
             <li key={item.id}>
               <button
                 type="button"

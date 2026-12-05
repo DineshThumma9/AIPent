@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { cx } from '../lib/format'
 import type { AssessmentInput } from '../lib/schemas'
 
-const DEFAULT_GOAL = 'Pick one Juice Shop challenge and make it happen'
+const GOAL_PLACEHOLDER = 'Map the attack surface and identify exposed endpoints'
 
 export function MissionForm({
   onCreate,
@@ -13,9 +13,9 @@ export function MissionForm({
   compact?: boolean
   autoFocus?: boolean
 }) {
-  const [goal, setGoal] = useState(DEFAULT_GOAL)
-  const [target, setTarget] = useState('127.0.0.1')
-  const [ports, setPorts] = useState('3000')
+  const [goal, setGoal] = useState('')
+  const [target, setTarget] = useState('')
+  const [ports, setPorts] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -71,7 +71,7 @@ export function MissionForm({
           rows={compact ? 2 : 3}
           value={goal}
           onChange={(event) => setGoal(event.target.value)}
-          placeholder={DEFAULT_GOAL}
+          placeholder={GOAL_PLACEHOLDER}
           autoFocus={autoFocus}
         />
       </label>
@@ -83,7 +83,7 @@ export function MissionForm({
             required
             value={target}
             onChange={(event) => setTarget(event.target.value)}
-            placeholder="127.0.0.1"
+            placeholder="10.10.10.1 or https://target.local"
             spellCheck={false}
           />
         </label>
@@ -92,7 +92,7 @@ export function MissionForm({
           <input
             value={ports}
             onChange={(event) => setPorts(event.target.value)}
-            placeholder="3000, 8080"
+            placeholder="80, 443, 8080"
             inputMode="numeric"
             spellCheck={false}
           />
