@@ -1,8 +1,5 @@
 # AIPENT — AI-Powered Unified VAPT Agent
 
-> **Innovation Hackathon Submission: AI Agent for Automated Penetration Testing**  
-> *Final Participant Problem Statement: AI-Powered Unified VAPT Agent*  
-> *Fully compliant with Hackathon Rules, NIST SP 800-115, OWASP Top 10, and Human-in-the-Loop Governance.*
 
 [![Tests](https://img.shields.io/badge/backend%20tests-181%20passed-brightgreen)](#verification)
 [![Frontend](https://img.shields.io/badge/frontend%20tests-28%20passed-brightgreen)](#verification)
@@ -652,7 +649,3 @@ In compliance with **Hackathon Rules §4.5 & §7.3**, AIPENT gratefully acknowle
 
 ---
 
-## Authors & Hackathon Team
-
-Developed for the **DataOps Innovation Hackathon: AI Agent for Automated Penetration Testing**.  
-All demonstrations and automated tests are conducted strictly on locally hosted, organizer-authorized lab environments.
