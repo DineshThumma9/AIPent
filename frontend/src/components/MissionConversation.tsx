@@ -17,7 +17,6 @@ import type {
 } from '../lib/schemas'
 import type { LocalMessage } from '../lib/chatStorage'
 import { curlBatchProbes } from '../lib/command'
-import { FindingLedger } from './FindingLedger'
 import {
   ROLE_INFO,
   actionLabel,
@@ -416,14 +415,12 @@ function ApprovalCard({
   gateOpen,
   settled,
   onDecision,
-  onOpenEvidence,
 }: {
   approval: Approval
   busy: boolean
   gateOpen: boolean
   settled: boolean
   onDecision: DecisionHandler
-  onOpenEvidence: (evidenceId: number) => void
 }) {
   const [reason, setReason] = useState('')
   const [copied, setCopied] = useState(false)
@@ -545,15 +542,13 @@ function ApprovalCard({
         <div className="gate-meta-line">
           <span className="mono gate-meta-label">Evidence</span>
           {evidenceIds.map((id) => (
-            <button
+            <span
               key={id}
-              type="button"
               className="evidence-chip"
-              onClick={() => onOpenEvidence(id)}
-              title={`Inspect evidence #${id}`}
+              title={`Evidence #${id}`}
             >
               #{id}
-            </button>
+            </span>
           ))}
         </div>
       )}
@@ -801,198 +796,6 @@ function suggestionsFor(mission: MissionView): string[] {
   ]
 }
 
-type DeskTab = 'now' | 'dashboard'
-
-function ArtifactsView({
-  detail,
-  highlightedEvidenceId,
-}: {
-  detail: AssessmentDetail
-  highlightedEvidenceId: number | null
-}) {
-  const [filter, setFilter] = useState('')
-  const q = filter.trim().toLowerCase()
-
-  const steps = detail.steps.filter((step) => {
-    if (!q) return true
-    return (
-      step.action.toLowerCase().includes(q) ||
-      step.argv.join(' ').toLowerCase().includes(q) ||
-      step.status.toLowerCase().includes(q) ||
-      (step.error ?? '').toLowerCase().includes(q)
-    )
-  })
-
-  const evidence = detail.evidence.filter((row) => {
-    if (!q) return true
-    return (
-      `#${row.id}`.includes(q) ||
-      row.excerpt.toLowerCase().includes(q) ||
-      JSON.stringify(row.locator).toLowerCase().includes(q)
-    )
-  })
-
-  return (
-    <div className="artifact-section">
-      <div className="artifact-toolbar">
-        <input
-          type="search"
-          className="rail-search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter steps, commands, or evidence…"
-          aria-label="Filter artifacts and steps"
-        />
-      </div>
-
-      <section className="artifact-section" aria-label="Evidence artifacts">
-        <h3 className="artifact-heading">
-          Evidence <span className="mono">{evidence.length}</span>
-        </h3>
-        {evidence.length === 0 ? (
-          <p className="empty">No evidence recorded yet.</p>
-        ) : (
-          <div className="artifact-list">
-            {evidence.map((row) => (
-              <article
-                key={row.id}
-                id={`artifact-evidence-${row.id}`}
-                className={
-                  highlightedEvidenceId === row.id
-                    ? 'artifact-card artifact-highlight'
-                    : 'artifact-card'
-                }
-              >
-                <header className="artifact-head">
-                  <span className="mono">evidence #{pad(row.id)}</span>
-                  {row.step_id !== null && (
-                    <span className="mono">step #{pad(row.step_id)}</span>
-                  )}
-                  <time className="mono" dateTime={row.created_at}>
-                    {formatClock(row.created_at)}
-                  </time>
-                </header>
-                {row.excerpt && (
-                  <pre className="artifact-pre">{row.excerpt}</pre>
-                )}
-                <details className="artifact-locator">
-                  <summary className="mono">Locator metadata</summary>
-                  <pre className="artifact-pre">
-                    {JSON.stringify(row.locator, null, 2)}
-                  </pre>
-                </details>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="artifact-section" aria-label="Executed steps">
-        <h3 className="artifact-heading">
-          Executed steps <span className="mono">{steps.length}</span>
-        </h3>
-        {steps.length === 0 ? (
-          <p className="empty">No tool steps executed yet.</p>
-        ) : (
-          <div className="artifact-list">
-            {steps.map((step) => (
-              <article key={step.id} className="artifact-card">
-                <header className="artifact-head">
-                  <span className="mono">step #{pad(step.id)}</span>
-                  <span>{actionLabel(step.action)}</span>
-                  <span className="mono">{step.status}</span>
-                  {step.exit_code !== null && (
-                    <span className="mono">exit {step.exit_code}</span>
-                  )}
-                </header>
-                {step.argv.length > 0 && (
-                  <pre className="artifact-pre">$ {step.argv.join(' ')}</pre>
-                )}
-                {step.output_path && (
-                  <p className="artifact-meta mono">
-                    artifact: {step.output_path}
-                    {step.output_sha256
-                      ? ` · sha256 ${shortHash(step.output_sha256, 16)}`
-                      : ''}
-                  </p>
-                )}
-                {step.error && (
-                  <p className="artifact-error mono">{step.error}</p>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
-  )
-}
-
-function DashboardView({
-  detail,
-  mission,
-  highlightedEvidenceId,
-}: {
-  detail: AssessmentDetail
-  mission: MissionView
-  highlightedEvidenceId: number | null
-}) {
-  return (
-    <div className="desk-tab-panel">
-      <div className="dash-stats" aria-label="Mission summary">
-        <div className="dash-stat">
-          <span className="dash-stat-label">Confirmed</span>
-          <span className="dash-stat-value mono">{mission.counts.confirmed}</span>
-        </div>
-        <div className="dash-stat">
-          <span className="dash-stat-label">Suspected</span>
-          <span className="dash-stat-value mono">{mission.counts.suspected}</span>
-        </div>
-        <div className="dash-stat">
-          <span className="dash-stat-label">Steps</span>
-          <span className="dash-stat-value mono">{detail.steps.length}</span>
-        </div>
-        <div className="dash-stat">
-          <span className="dash-stat-label">Evidence</span>
-          <span className="dash-stat-value mono">{detail.evidence.length}</span>
-        </div>
-        <div className="dash-stat">
-          <span className="dash-stat-label">Risk</span>
-          <span className="dash-stat-value mono">
-            {detail.risk_score === null
-              ? '—'
-              : `${detail.risk_score.toFixed(1)}/10`}
-          </span>
-        </div>
-        {detail.report_path && (
-          <a
-            className="btn btn-primary btn-small dash-report-btn"
-            href={`/api/assessments/${detail.id}/report`}
-            download
-          >
-            Download PDF
-          </a>
-        )}
-      </div>
-
-      <section className="artifact-section" aria-label="Findings">
-        <h3 className="artifact-heading">
-          Findings <span className="mono">{detail.findings.length}</span>
-        </h3>
-        <FindingLedger
-          findings={detail.findings}
-          evidence={detail.evidence}
-        />
-      </section>
-
-      <ArtifactsView
-        detail={detail}
-        highlightedEvidenceId={highlightedEvidenceId}
-      />
-    </div>
-  )
-}
-
 export function MissionConversation({
   detail,
   mission,
@@ -1021,10 +824,6 @@ export function MissionConversation({
   onScan: () => void
 }) {
   const [draft, setDraft] = useState('')
-  const [tab, setTab] = useState<DeskTab>('now')
-  const [highlightedEvidenceId, setHighlightedEvidenceId] = useState<
-    number | null
-  >(null)
   const [stickToBottom, setStickToBottom] = useState(true)
   const threadRef = useRef<HTMLDivElement>(null)
 
@@ -1103,16 +902,6 @@ export function MissionConversation({
     if (ok !== false) {
       setDraft('')
     }
-  }
-
-  function openEvidence(evidenceId: number) {
-    setHighlightedEvidenceId(evidenceId)
-    setTab('dashboard')
-    window.setTimeout(() => {
-      document
-        .getElementById(`artifact-evidence-${evidenceId}`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 50)
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -1261,47 +1050,15 @@ export function MissionConversation({
             </div>
           )}
         </div>
-
-        <nav className="desk-tabs" aria-label="Mission views" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            className="desk-tab"
-            aria-selected={tab === 'now'}
-            onClick={() => setTab('now')}
-          >
-            Now
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="desk-tab"
-            aria-selected={tab === 'dashboard'}
-            onClick={() => setTab('dashboard')}
-          >
-            Dashboard
-            <span className="desk-tab-count mono">
-              {detail.findings.length} · {detail.steps.length}
-            </span>
-          </button>
-        </nav>
       </header>
 
-      {tab === 'dashboard' ? (
-        <DashboardView
-          detail={detail}
-          mission={mission}
-          highlightedEvidenceId={highlightedEvidenceId}
-        />
-      ) : (
-        <>
-          <div
-            className="thread-scroll"
-            ref={threadRef}
-            onScroll={handleThreadScroll}
-            role="log"
-            aria-label="Mission messages and evidence"
-          >
+      <div
+        className="thread-scroll"
+        ref={threadRef}
+        onScroll={handleThreadScroll}
+        role="log"
+        aria-label="Mission messages and evidence"
+      >
         {entries.map((entry) => {
           switch (entry.kind) {
             case 'operator':
@@ -1344,7 +1101,6 @@ export function MissionConversation({
                       settledApprovalId === entry.approval.id
                     }
                     onDecision={onDecision}
-                    onOpenEvidence={openEvidence}
                   />
                 </div>
               )
@@ -1452,8 +1208,6 @@ export function MissionConversation({
           </span>
         </div>
       </div>
-        </>
-      )}
     </section>
   )
 }

@@ -4,6 +4,14 @@ import { pad } from '../lib/format'
 import type { Assessment, AssessmentInput } from '../lib/schemas'
 import { StatusMark } from './StatusMark'
 
+const ACTIVE_STATUSES = new Set([
+  'running',
+  'awaiting_approval',
+  'awaiting_plan',
+  'reporting',
+  'queued',
+])
+
 export function AssessmentRail({
   items,
   selectedId,
@@ -38,16 +46,27 @@ export function AssessmentRail({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [collapsed, onToggleCollapse])
-  const filtered = useMemo(() => {
+  const currentItems = useMemo(
+    () =>
+      items.filter(
+        (item) => item.id === selectedId || ACTIVE_STATUSES.has(item.status),
+      ),
+    [items, selectedId],
+  )
+
+  const historyItems = useMemo(() => {
+    const currentIds = new Set(currentItems.map((item) => item.id))
     const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      if (currentIds.has(item.id)) return false
+      if (!q) return true
+      return (
         item.title.toLowerCase().includes(q) ||
         item.status.toLowerCase().includes(q) ||
-        `#${pad(item.id)}`.includes(q),
-    )
-  }, [items, query])
+        `#${pad(item.id)}`.includes(q)
+      )
+    })
+  }, [items, currentItems, query])
   if (collapsed) {
     return (
       <aside className="rail rail-collapsed" aria-label="Missions">
@@ -145,25 +164,65 @@ export function AssessmentRail({
 
       {items.length === 0 ? (
         <p className="rail-empty">No missions yet.</p>
-      ) : filtered.length === 0 ? (
-        <p className="rail-empty">No matching missions.</p>
       ) : (
-        <ol className="rail-list">
-          {filtered.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="rail-item"
-                onClick={() => onSelect(item.id)}
-                aria-current={item.id === selectedId ? 'true' : undefined}
-              >
-                <span className="rail-id">#{pad(item.id)}</span>
-                <span className="rail-title">{item.title}</span>
-                <StatusMark status={item.status} />
-              </button>
-            </li>
-          ))}
-        </ol>
+        <>
+          <section className="rail-section" aria-label="Now">
+            <div className="rail-section-head">
+              <span>Now</span>
+              <span className="mono">{pad(currentItems.length)}</span>
+            </div>
+            {currentItems.length === 0 ? (
+              <p className="rail-empty">No active mission.</p>
+            ) : (
+              <ol className="rail-list">
+                {currentItems.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="rail-item"
+                      onClick={() => onSelect(item.id)}
+                      aria-current={item.id === selectedId ? 'true' : undefined}
+                    >
+                      <span className="rail-id">#{pad(item.id)}</span>
+                      <span className="rail-title">{item.title}</span>
+                      <StatusMark status={item.status} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <details
+            className="rail-history"
+            open={query.trim().length > 0}
+          >
+            <summary className="rail-section-head">
+              <span>History</span>
+              <span className="mono">{pad(historyItems.length)}</span>
+            </summary>
+            {historyItems.length === 0 ? (
+              <p className="rail-empty">No matching history.</p>
+            ) : (
+              <ol className="rail-list">
+                {historyItems.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="rail-item"
+                      onClick={() => onSelect(item.id)}
+                      aria-current={item.id === selectedId ? 'true' : undefined}
+                    >
+                      <span className="rail-id">#{pad(item.id)}</span>
+                      <span className="rail-title">{item.title}</span>
+                      <StatusMark status={item.status} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </details>
+        </>
       )}
 
       <p className="rail-note">

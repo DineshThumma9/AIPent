@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Sun, Moon } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import type { StreamConnection } from '../lib/events'
 import { formatClock } from '../lib/format'
 import { applyTheme, resolvedTheme } from '../lib/theme'
@@ -60,46 +60,48 @@ export function TopBar({
         <span className="brand-note">scoped VAPT · authorized lab</span>
       </div>
 
-      <div className="stream" role="status" aria-live="polite">
-        <span
-          className="stream-dot"
-          data-connection={stalled ? 'stalled' : connection}
-          aria-hidden="true"
-        />
-        <span>{label}</span>
-        {lastEventAt !== null && (
-          <span className="stream-time">
-            last event {formatClock(new Date(lastEventAt).toISOString())}
-            {stalled && age !== null && ` · ${formatAge(age)} ago`}
-          </span>
-        )}
-        {rejected > 0 && (
+      <div className="topbar-right">
+        <div className="stream" role="status" aria-live="polite">
           <span
-            className="stream-rejected"
-            title={`${rejected} events rejected by schema validation; details are logged in the browser console`}
-          >
-            {rejected} rejected
-          </span>
-        )}
-      </div>
+            className="stream-dot"
+            data-connection={stalled ? 'stalled' : connection}
+            aria-hidden="true"
+          />
+          <span>{label}</span>
+          {lastEventAt !== null && (
+            <span className="stream-time">
+              last event {formatClock(new Date(lastEventAt).toISOString())}
+              {stalled && age !== null && ` · ${formatAge(age)} ago`}
+            </span>
+          )}
+          {rejected > 0 && (
+            <span
+              className="stream-rejected"
+              title={`${rejected} events rejected by schema validation; details are logged in the browser console`}
+            >
+              {rejected} rejected
+            </span>
+          )}
+        </div>
 
-      <button
-        type="button"
-        className="btn btn-ghost btn-small"
-        onClick={() => {
-          const next = resolved === 'dark' ? 'light' : 'dark'
-          setTheme(next)
-          applyTheme(next)
-        }}
-        aria-label="Toggle dark mode"
-        aria-pressed={resolved === 'dark'}
-      >
-        {resolved === 'dark' ? (
-          <Sun size={18} strokeWidth={1.5} aria-hidden="true" />
-        ) : (
-          <Moon size={18} strokeWidth={1.5} aria-hidden="true" />
-        )}
-      </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          onClick={() => {
+            const next = resolved === 'dark' ? 'light' : 'dark'
+            setTheme(next)
+            applyTheme(next)
+          }}
+          aria-label="Toggle dark mode"
+          aria-pressed={resolved === 'dark'}
+        >
+          {resolved === 'dark' ? (
+            <Sun size={18} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <Moon size={18} strokeWidth={1.5} aria-hidden="true" />
+          )}
+        </button>
+      </div>
     </header>
   )
 }

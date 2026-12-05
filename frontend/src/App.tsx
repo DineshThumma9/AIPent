@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AssessmentRail } from './components/AssessmentRail'
 import { BriefWorkspace } from './components/BriefWorkspace'
+import { CasesDashboard } from './components/CasesDashboard'
 import { MissionConversation } from './components/MissionConversation'
 import { MissionSide } from './components/MissionSide'
 import { TopBar } from './components/TopBar'
@@ -70,16 +70,10 @@ export default function App() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [settledApprovalId, setSettledApprovalId] = useState<number | null>(null)
   const [creatingNew, setCreatingNew] = useState(false)
+  const [view, setView] = useState<'session' | 'dashboard'>('session')
   const [chats, setChats] = useState<Record<number, LocalMessage[]>>(() =>
     selectedId !== null ? { [selectedId]: [] } : {},
   )
-  const [railCollapsed, setRailCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('aipent-rail-collapsed') === 'true'
-    } catch {
-      return false
-    }
-  })
 
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>(() =>
     readTheme(),
@@ -88,16 +82,6 @@ export default function App() {
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
-
-  function handleToggleRail() {
-    setRailCollapsed((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('aipent-rail-collapsed', String(next))
-      } catch {}
-      return next
-    })
-  }
 
   const stream = useAssessmentStream(selectedId)
   const detail = stream.detail
@@ -394,27 +378,31 @@ export default function App() {
         setTheme={setTheme}
       />
 
-      <div className="frame" data-collapsed={railCollapsed}>
-        <AssessmentRail
-          items={items}
-          selectedId={selectedId}
-          creatingNew={creatingNew}
-          collapsed={railCollapsed}
-          onToggleCollapse={handleToggleRail}
-          onSelect={(id) => {
-            setCreatingNew(false)
-            select(id)
-          }}
-          onNewMission={() => {
-            setCreatingNew(true)
-            select(null)
-          }}
-          onCreate={async (input) => {
-            setCreatingNew(false)
-            await handleCreate(input)
-          }}
-        />
+      <div className="subnav">
+        <nav className="topbar-nav" aria-label="Primary views" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            className="topbar-tab"
+            aria-selected={view === 'session'}
+            onClick={() => setView('session')}
+          >
+            Session
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="topbar-tab"
+            aria-selected={view === 'dashboard'}
+            onClick={() => setView('dashboard')}
+          >
+            Dashboard
+            <span className="topbar-tab-count mono">{items.length}</span>
+          </button>
+        </nav>
+      </div>
 
+      <div className="frame frame-single">
         <main className="desk">
           {error && (
             <p className="banner" role="alert">
@@ -422,7 +410,22 @@ export default function App() {
             </p>
           )}
 
-          {selectedId === null ? (
+          {view === 'dashboard' ? (
+            <CasesDashboard
+              items={items}
+              selectedId={selectedId}
+              onOpenCase={(id) => {
+                setCreatingNew(false)
+                select(id)
+                setView('session')
+              }}
+              onNewCase={() => {
+                setCreatingNew(true)
+                select(null)
+                setView('session')
+              }}
+            />
+          ) : selectedId === null ? (
             <BriefWorkspace
               onCreate={async (input) => {
                 setCreatingNew(false)
